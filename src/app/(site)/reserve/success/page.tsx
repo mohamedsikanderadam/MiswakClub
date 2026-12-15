@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Container, Eyebrow, Heading } from "@/components/ui/Layout";
 import { countries } from "@/config/site";
 import { getFrequency, getPlan } from "@/config/subscriptions";
+import { isAllowedMapUrl } from "@/config/uae-locations";
 import { syncSetupCheckoutSession } from "@/lib/payments/stripe";
 import {
   getReservationByCheckoutSession,
@@ -117,9 +118,9 @@ export default async function ReserveSuccessPage({
                     .filter(Boolean)
                     .join(", ")}
                 </dd>
-                {reservation.shipping_location_url ? (
+                {isAllowedMapUrl(reservation.shipping_location_url) ? (
                   <a
-                    href={reservation.shipping_location_url}
+                    href={reservation.shipping_location_url!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-1 inline-block text-xs text-forest underline decoration-sand underline-offset-4"

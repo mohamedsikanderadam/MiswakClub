@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { StatCard } from "@/components/ui/StatCard";
+import { isAllowedMapUrl } from "@/config/uae-locations";
 import { cn } from "@/lib/cn";
 import type {
   ConfirmShipmentItemResult,
@@ -398,9 +399,9 @@ export function ReservationsPanel({
                           {row.delivery_notes}
                         </p>
                       ) : null}
-                      {row.shipping_location_url ? (
+                      {isAllowedMapUrl(row.shipping_location_url) ? (
                         <a
-                          href={row.shipping_location_url}
+                          href={row.shipping_location_url!}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="mt-1 inline-block text-[0.7rem] font-medium text-forest underline underline-offset-4"

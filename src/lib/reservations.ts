@@ -9,7 +9,11 @@ import {
   type DeliveryFrequency,
   type PlanSlug,
 } from "@/config/subscriptions";
-import { isValidUaeCity, UAE_COUNTRY_CODE } from "@/config/uae-locations";
+import {
+  isAllowedMapUrl,
+  isValidUaeCity,
+  UAE_COUNTRY_CODE,
+} from "@/config/uae-locations";
 import { sendEmail } from "@/lib/email";
 import {
   cardSavedEmail,
@@ -101,15 +105,6 @@ const optionalCoordinate = (min: number, max: number) =>
     z.number().min(min).max(max).optional(),
   );
 
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
 export const reservationSchema = z.object({
   planSlug: z.enum(planSlugs as [PlanSlug, ...PlanSlug[]]),
   deliveryFrequency: z.enum(
@@ -165,8 +160,9 @@ export const reservationSchema = z.object({
       .string()
       .trim()
       .max(500)
-      .refine((value) => isSafeHttpUrl(value), {
-        message: "Please enter a valid Google Maps or location link (https://…).",
+      .refine((value) => isAllowedMapUrl(value), {
+        message:
+          "Please paste a valid Google Maps, Apple Maps, Waze, or 2GIS link (https://…).",
       }),
   ),
   shippingLatitude: optionalCoordinate(-90, 90),

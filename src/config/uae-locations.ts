@@ -184,3 +184,37 @@ export function getUaeAreasForCity(city: string): readonly string[] {
 export function isValidUaeCity(city: string): boolean {
   return uaeCities.some((c) => c.value === city);
 }
+
+const ALLOWED_MAP_HOSTS = new Set([
+  "maps.app.goo.gl",
+  "maps.google.com",
+  "maps.apple.com",
+  "waze.com",
+  "www.waze.com",
+  "ul.waze.com",
+  "2gis.ae",
+  "maps.2gis.com",
+]);
+
+/**
+ * Allows only HTTPS URLs pointing to trusted map providers so admin and
+ * confirmation "Open in Maps" links cannot be abused as phishing redirects.
+ */
+export function isAllowedMapUrl(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (ALLOWED_MAP_HOSTS.has(host)) return true;
+    if (
+      (host === "www.google.com" || host === "google.com" || host === "goo.gl") &&
+      parsed.pathname.startsWith("/maps")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
