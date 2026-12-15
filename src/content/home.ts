@@ -119,6 +119,11 @@ export const benefits = {
       body: "A simple natural product, without unnecessary complexity.",
     },
   ],
+  image: {
+    src: "/lifestyle/daily-routine.webp",
+    alt: "A man in a black kandura brushing his teeth with a fresh Miswak stick as part of his daily routine.",
+    caption: "Part of the daily routine.",
+  },
 };
 
 export const education = {
@@ -131,8 +136,9 @@ export const education = {
   ],
   note: "Miswak is part of a daily routine and is not a replacement for professional dental care.",
   image: {
-    src: "/product/green-box-seven.webp",
-    alt: "A Miswak Club box holding seven individually wrapped Miswak sticks.",
+    src: "/lifestyle/next-generation.webp",
+    alt: "A smiling young boy in a white kandura and red-and-white ghutra brushing his teeth with a fresh Miswak stick.",
+    caption: "A tradition passed across generations.",
   },
 };
 
@@ -167,6 +173,10 @@ export const foundingMembers = {
     "Launch notifications",
   ],
   cta: "Join the Club",
+  image: {
+    src: "/product/green-box-seven.webp",
+    alt: "A Miswak Club box holding seven individually wrapped Miswak sticks.",
+  },
 };
 
 export const faq = {

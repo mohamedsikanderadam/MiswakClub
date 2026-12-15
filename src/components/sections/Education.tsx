@@ -40,15 +40,20 @@ export function Education() {
           </div>
 
           <Reveal delay={140}>
-            <div className="relative aspect-square overflow-hidden rounded-lg">
-              <Image
-                src={education.image.src}
-                alt={education.image.alt}
-                fill
-                sizes="(max-width: 1024px) 92vw, 46vw"
-                className="object-cover"
-              />
-            </div>
+            <figure className="mx-auto max-w-md lg:mr-0 lg:ml-auto">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-lg shadow-lift ring-1 ring-cream/12">
+                <Image
+                  src={education.image.src}
+                  alt={education.image.alt}
+                  fill
+                  sizes="(max-width: 1024px) 92vw, 40vw"
+                  className="object-cover object-top"
+                />
+              </div>
+              <figcaption className="mt-4 font-serif text-lg text-cream/75 italic">
+                {education.image.caption}
+              </figcaption>
+            </figure>
           </Reveal>
         </div>
       </Container>
