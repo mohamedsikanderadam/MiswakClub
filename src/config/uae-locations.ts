@@ -189,10 +189,13 @@ const ALLOWED_MAP_HOSTS = new Set([
   "maps.app.goo.gl",
   "maps.google.com",
   "maps.apple.com",
+  "maps.apple",
   "waze.com",
   "www.waze.com",
   "ul.waze.com",
   "2gis.ae",
+  "2gis.com",
+  "go.2gis.com",
   "maps.2gis.com",
 ]);
 
