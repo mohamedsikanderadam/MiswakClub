@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import { getFrequency, getPlan } from "@/config/subscriptions";
+import { sendEmail } from "@/lib/email";
+import { shipmentConfirmedEmail } from "@/lib/email/templates/reservation";
 import {
   getStripeClient,
   syncSetupCheckoutSession,
 } from "@/lib/payments/stripe";
-import { markCardSaved } from "@/lib/reservations";
+import { markCardSaved, type Reservation } from "@/lib/reservations";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 /**
@@ -77,6 +80,8 @@ export async function POST(request: Request) {
       if (invoice.id) {
         const subDetails = invoice.parent?.subscription_details;
         const reservationIdFromMeta = subDetails?.metadata?.reservation_id;
+        const shipmentBatchFromMeta =
+          subDetails?.metadata?.shipment_batch?.trim() || null;
         const subscriptionId =
           typeof subDetails?.subscription === "string"
             ? subDetails.subscription
@@ -91,13 +96,16 @@ export async function POST(request: Request) {
         if (subscriptionId) {
           updatePayload.stripe_subscription_id = subscriptionId;
         }
+        if (shipmentBatchFromMeta) {
+          updatePayload.shipment_batch = shipmentBatchFromMeta;
+        }
 
         const { data: updatedByInvoice, error: byInvoiceError } = await supabase
           .from("subscription_reservations")
           .update(updatePayload)
           .eq("stripe_invoice_id", invoice.id)
           .in("status", ["action_required", "charging", "charge_failed"])
-          .select("id");
+          .select("*");
 
         if (byInvoiceError) {
           console.error("[stripe webhook] invoice.paid update failed", byInvoiceError.message);
@@ -107,16 +115,16 @@ export async function POST(request: Request) {
           );
         }
 
+        let confirmedRows = (updatedByInvoice ?? []) as Reservation[];
+
         // Fallback recovery if post-charge DB write failed before stripe_invoice_id was persisted.
-        if (
-          (!updatedByInvoice || updatedByInvoice.length === 0) &&
-          reservationIdFromMeta
-        ) {
-          const { error: byMetaError } = await supabase
+        if (confirmedRows.length === 0 && reservationIdFromMeta) {
+          const { data: updatedByMeta, error: byMetaError } = await supabase
             .from("subscription_reservations")
             .update(updatePayload)
             .eq("id", reservationIdFromMeta)
-            .in("status", ["action_required", "charging", "charge_failed"]);
+            .in("status", ["action_required", "charging", "charge_failed"])
+            .select("*");
 
           if (byMetaError) {
             console.error("[stripe webhook] invoice.paid metadata fallback failed", byMetaError.message);
@@ -125,6 +133,27 @@ export async function POST(request: Request) {
               { status: 500 },
             );
           }
+          confirmedRows = (updatedByMeta ?? []) as Reservation[];
+        }
+
+        for (const confirmed of confirmedRows) {
+          if (confirmed.waitlist_user_id) {
+            await supabase
+              .from("waitlist_users")
+              .update({ status: "converted" })
+              .eq("id", confirmed.waitlist_user_id);
+          }
+          const plan = getPlan(confirmed.plan_slug);
+          const freq = getFrequency(confirmed.delivery_frequency);
+          await sendEmail(
+            shipmentConfirmedEmail({
+              to: confirmed.email,
+              firstName: confirmed.first_name,
+              planName: plan.name,
+              frequencyLabel: freq.label,
+              shipmentBatch: confirmed.shipment_batch,
+            }),
+          );
         }
       }
       break;
