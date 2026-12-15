@@ -17,6 +17,7 @@ import {
   shipmentConfirmedEmail,
 } from "@/lib/email/templates/reservation";
 import {
+  cancelIncompleteSubscription,
   chargeSavedCardAndStartSubscription,
   isStripeConfigured,
 } from "@/lib/payments/stripe";
@@ -646,9 +647,26 @@ export async function confirmShipments(
 export async function cancelReservation(id: string): Promise<boolean> {
   const supabase = getSupabaseAdmin();
   if (!supabase) return false;
+
+  const existing = await getReservationById(id);
+  if (!existing || existing.status === "shipment_confirmed") return false;
+  if (existing.status === "cancelled") return true;
+
+  if (
+    existing.payment_provider === "stripe" &&
+    existing.stripe_subscription_id
+  ) {
+    const cancelledInStripe = await cancelIncompleteSubscription(
+      existing.stripe_subscription_id,
+    );
+    if (!cancelledInStripe) {
+      return false;
+    }
+  }
+
   const { error } = await supabase
     .from("subscription_reservations")
-    .update({ status: "cancelled" })
+    .update({ status: "cancelled", stripe_hosted_invoice_url: null })
     .eq("id", id)
     .neq("status", "shipment_confirmed");
   return !error;

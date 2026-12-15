@@ -254,3 +254,40 @@ export async function chargeSavedCardAndStartSubscription(params: {
     return { outcome: "failed", errorMessage: message };
   }
 }
+
+/**
+ * Cancels an incomplete Stripe subscription (and voids its open hosted invoice)
+ * before marking a reservation cancelled in Supabase. Refuses to cancel if the
+ * subscription is already active (paid).
+ */
+export async function cancelIncompleteSubscription(
+  subscriptionId: string,
+): Promise<boolean> {
+  const stripe = getStripeClient();
+  if (!stripe) return false;
+  try {
+    const existing = await stripe.subscriptions.retrieve(subscriptionId);
+    if (existing.status === "active" || existing.status === "trialing") {
+      return false;
+    }
+    if (
+      existing.status === "canceled" ||
+      existing.status === "incomplete_expired"
+    ) {
+      return true;
+    }
+    await stripe.subscriptions.cancel(subscriptionId);
+    return true;
+  } catch (err) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "resource_missing"
+    ) {
+      return true;
+    }
+    console.error("[stripe] cancelIncompleteSubscription failed", err);
+    return false;
+  }
+}
