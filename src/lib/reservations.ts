@@ -239,7 +239,7 @@ export async function markCardSaved(
     .maybeSingle<Reservation>();
 
   if (!existing) return null;
-  if (existing.status === "card_saved" || existing.status === "shipment_confirmed") {
+  if (existing.status !== "pending_card") {
     return existing;
   }
 
@@ -259,12 +259,17 @@ export async function markCardSaved(
       last_error: null,
     })
     .eq("id", reservationId)
+    .eq("status", "pending_card")
     .select("*")
-    .single<Reservation>();
+    .maybeSingle<Reservation>();
 
-  if (error || !data) {
-    console.error("[reservations] markCardSaved failed", error?.message);
+  if (error) {
+    console.error("[reservations] markCardSaved failed", error.message);
     return null;
+  }
+  if (!data) {
+    // Lost a concurrent state transition; return the latest row without re-sending email.
+    return getReservationById(reservationId);
   }
 
   const plan = getPlan(data.plan_slug);
