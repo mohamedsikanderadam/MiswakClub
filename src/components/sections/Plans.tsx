@@ -8,6 +8,7 @@ import { Reveal } from "@/components/ui/Reveal";
 import { useWaitlist } from "@/components/waitlist/WaitlistProvider";
 import {
   deliveryFrequencies,
+  resolveDisplayPrice,
   subscriptionPlans,
   type DeliveryFrequency,
 } from "@/config/subscriptions";
@@ -124,7 +125,7 @@ export function Plans() {
                   </ul>
 
                   <p className="mt-5 text-xs text-charcoal/55">
-                    {plan.displayPrice ??
+                    {resolveDisplayPrice(plan.slug, frequency) ??
                       "Recurring price confirmed before first shipment."}
                   </p>
 

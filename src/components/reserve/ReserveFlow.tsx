@@ -12,6 +12,7 @@ import {
   deliveryFrequencies,
   getFrequency,
   getPlan,
+  resolveDisplayPrice,
   subscriptionPlans,
   type DeliveryFrequency,
   type PlanSlug,
@@ -533,7 +534,8 @@ export function ReserveFlow({
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-charcoal/65">Recurring price</dt>
                   <dd className="text-right text-charcoal/80">
-                    {selectedPlan.displayPrice ?? "Confirmed before launch"}
+                    {resolveDisplayPrice(selectedPlan.slug, frequency) ??
+                      "Confirmed before launch"}
                   </dd>
                 </div>
               </dl>

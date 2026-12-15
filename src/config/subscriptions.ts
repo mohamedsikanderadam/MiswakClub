@@ -119,6 +119,61 @@ export function getFrequency(
   );
 }
 
+const DISPLAY_PRICES: Record<
+  PlanSlug,
+  Record<DeliveryFrequency, string | null>
+> = {
+  essential: {
+    weekly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_ESSENTIAL_WEEKLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_ESSENTIAL ??
+      null,
+    biweekly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_ESSENTIAL_BIWEEKLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_ESSENTIAL ??
+      null,
+    monthly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_ESSENTIAL_MONTHLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_ESSENTIAL ??
+      null,
+  },
+  duo: {
+    weekly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_DUO_WEEKLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_DUO ??
+      null,
+    biweekly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_DUO_BIWEEKLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_DUO ??
+      null,
+    monthly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_DUO_MONTHLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_DUO ??
+      null,
+  },
+  family: {
+    weekly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_FAMILY_WEEKLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_FAMILY ??
+      null,
+    biweekly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_FAMILY_BIWEEKLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_FAMILY ??
+      null,
+    monthly:
+      process.env.NEXT_PUBLIC_PLAN_PRICE_FAMILY_MONTHLY ??
+      process.env.NEXT_PUBLIC_PLAN_PRICE_FAMILY ??
+      null,
+  },
+};
+
+export function resolveDisplayPrice(
+  plan: PlanSlug,
+  frequency: DeliveryFrequency,
+): string | null {
+  return DISPLAY_PRICES[plan][frequency] || null;
+}
+
 /**
  * Server-side Stripe Price ID lookup.
  * TODO(owner): create recurring Price objects in Stripe (Test Mode first) and
