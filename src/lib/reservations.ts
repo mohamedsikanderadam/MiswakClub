@@ -514,7 +514,7 @@ export async function confirmShipments(
     });
 
     if (charge.outcome === "paid") {
-      await supabase
+      const { error: paidUpdateError } = await supabase
         .from("subscription_reservations")
         .update({
           status: "shipment_confirmed",
@@ -525,6 +525,23 @@ export async function confirmShipments(
           last_error: null,
         })
         .eq("id", locked.id);
+
+      if (paidUpdateError) {
+        console.error(
+          "[reservations] post-charge DB write failed",
+          locked.id,
+          charge.subscriptionId,
+          charge.invoiceId,
+          paidUpdateError.message,
+        );
+        results.push({
+          id: locked.id,
+          email: locked.email,
+          outcome: "failed",
+          message: `Card charged in Stripe (sub ${charge.subscriptionId}), but database update failed. Reconcile or wait for invoice.paid webhook.`,
+        });
+        continue;
+      }
 
       if (locked.waitlist_user_id) {
         await supabase
@@ -550,7 +567,7 @@ export async function confirmShipments(
         message: "Card charged & subscription started.",
       });
     } else if (charge.outcome === "action_required") {
-      await supabase
+      const { error: actionUpdateError } = await supabase
         .from("subscription_reservations")
         .update({
           status: "action_required",
@@ -561,6 +578,23 @@ export async function confirmShipments(
           last_error: "Bank requires 3DS authentication.",
         })
         .eq("id", locked.id);
+
+      if (actionUpdateError) {
+        console.error(
+          "[reservations] action_required DB write failed",
+          locked.id,
+          charge.subscriptionId,
+          actionUpdateError.message,
+        );
+        results.push({
+          id: locked.id,
+          email: locked.email,
+          outcome: "failed",
+          message: `3DS invoice created in Stripe (sub ${charge.subscriptionId}), but database update failed.`,
+          hostedInvoiceUrl: charge.hostedInvoiceUrl,
+        });
+        continue;
+      }
 
       if (charge.hostedInvoiceUrl) {
         await sendEmail(
@@ -581,13 +615,21 @@ export async function confirmShipments(
         hostedInvoiceUrl: charge.hostedInvoiceUrl,
       });
     } else {
-      await supabase
+      const { error: failUpdateError } = await supabase
         .from("subscription_reservations")
         .update({
           status: "charge_failed",
           last_error: charge.errorMessage,
         })
         .eq("id", locked.id);
+
+      if (failUpdateError) {
+        console.error(
+          "[reservations] charge_failed DB write failed",
+          locked.id,
+          failUpdateError.message,
+        );
+      }
 
       results.push({
         id: locked.id,
