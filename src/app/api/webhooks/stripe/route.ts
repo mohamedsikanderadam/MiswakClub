@@ -39,6 +39,12 @@ export async function POST(request: Request) {
   }
 
   const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    return NextResponse.json(
+      { error: "Database is not configured." },
+      { status: 500 },
+    );
+  }
 
   switch (event.type) {
     case "checkout.session.completed": {
@@ -46,7 +52,7 @@ export async function POST(request: Request) {
       if (session.mode === "setup") {
         const synced = await syncSetupCheckoutSession(session.id);
         if (synced?.reservationId) {
-          await markCardSaved(synced.reservationId, {
+          const saved = await markCardSaved(synced.reservationId, {
             customerId: synced.customerId,
             setupIntentId: synced.setupIntentId,
             paymentMethodId: synced.paymentMethodId,
@@ -55,39 +61,94 @@ export async function POST(request: Request) {
             expMonth: synced.expMonth,
             expYear: synced.expYear,
           });
+          if (!saved) {
+            return NextResponse.json(
+              { error: "Failed to persist saved card." },
+              { status: 500 },
+            );
+          }
         }
       }
       break;
     }
 
     case "invoice.paid": {
-      if (!supabase) break;
       const invoice = event.data.object as Stripe.Invoice;
       if (invoice.id) {
-        await supabase
+        const subDetails = invoice.parent?.subscription_details;
+        const reservationIdFromMeta = subDetails?.metadata?.reservation_id;
+        const subscriptionId =
+          typeof subDetails?.subscription === "string"
+            ? subDetails.subscription
+            : subDetails?.subscription?.id;
+
+        const updatePayload: Record<string, string | null> = {
+          status: "shipment_confirmed",
+          stripe_invoice_id: invoice.id,
+          confirmed_at: new Date().toISOString(),
+          last_error: null,
+        };
+        if (subscriptionId) {
+          updatePayload.stripe_subscription_id = subscriptionId;
+        }
+
+        const { data: updatedByInvoice, error: byInvoiceError } = await supabase
           .from("subscription_reservations")
-          .update({
-            status: "shipment_confirmed",
-            confirmed_at: new Date().toISOString(),
-            last_error: null,
-          })
+          .update(updatePayload)
           .eq("stripe_invoice_id", invoice.id)
-          .in("status", ["action_required", "charging"]);
+          .in("status", ["action_required", "charging", "charge_failed"])
+          .select("id");
+
+        if (byInvoiceError) {
+          console.error("[stripe webhook] invoice.paid update failed", byInvoiceError.message);
+          return NextResponse.json(
+            { error: "Failed to record paid invoice." },
+            { status: 500 },
+          );
+        }
+
+        // Fallback recovery if post-charge DB write failed before stripe_invoice_id was persisted.
+        if (
+          (!updatedByInvoice || updatedByInvoice.length === 0) &&
+          reservationIdFromMeta
+        ) {
+          const { error: byMetaError } = await supabase
+            .from("subscription_reservations")
+            .update(updatePayload)
+            .eq("id", reservationIdFromMeta)
+            .in("status", ["action_required", "charging", "charge_failed"]);
+
+          if (byMetaError) {
+            console.error("[stripe webhook] invoice.paid metadata fallback failed", byMetaError.message);
+            return NextResponse.json(
+              { error: "Failed to record paid invoice." },
+              { status: 500 },
+            );
+          }
+        }
       }
       break;
     }
 
     case "invoice.payment_failed": {
-      if (!supabase) break;
       const invoice = event.data.object as Stripe.Invoice;
       if (invoice.id) {
-        await supabase
+        const { error: failError } = await supabase
           .from("subscription_reservations")
           .update({
             status: "charge_failed",
             last_error: "Invoice payment failed.",
           })
-          .eq("stripe_invoice_id", invoice.id);
+          .eq("stripe_invoice_id", invoice.id)
+          .in("status", ["action_required", "charging"]);
+
+        if (failError) {
+          console.error("[stripe webhook] invoice.payment_failed update failed", failError.message);
+          return NextResponse.json(
+            { error: "Failed to record payment failure." },
+            { status: 500 },
+          );
+        }
       }
       break;
     }
