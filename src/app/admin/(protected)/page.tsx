@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AdminFilters } from "@/components/admin/AdminFilters";
+import { ReservationsPanel } from "@/components/admin/ReservationsPanel";
 import { Container } from "@/components/ui/Layout";
 import { StatCard } from "@/components/ui/StatCard";
 import { buildStats, filterMembers, loadWaitlist } from "@/lib/admin-data";
+import { cn } from "@/lib/cn";
+import { isStripeConfigured } from "@/lib/payments/stripe";
+import { buildReservationStats, loadReservations } from "@/lib/reservations";
 
 export const metadata: Metadata = {
-  title: "Waitlist dashboard",
+  title: "Admin dashboard",
   robots: { index: false, follow: false },
 };
 
@@ -23,6 +28,7 @@ export default async function AdminDashboard({
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
+  const activeTab = first(params.tab) === "waitlist" ? "waitlist" : "reservations";
   const filters = {
     query: first(params.q),
     country: first(params.country),
@@ -30,8 +36,12 @@ export default async function AdminDashboard({
     source: first(params.source),
   };
 
-  const { configured, members } = await loadWaitlist();
+  const [{ configured, members }, reservationData] = await Promise.all([
+    loadWaitlist(),
+    loadReservations(),
+  ]);
   const stats = buildStats(members);
+  const reservationStats = buildReservationStats(reservationData.reservations);
   const filtered = filterMembers(members, filters);
   const exportQuery = new URLSearchParams(
     Object.entries({
@@ -45,10 +55,10 @@ export default async function AdminDashboard({
   if (!configured) {
     return (
       <Container width="wide">
-        <h1 className="font-serif text-3xl text-forest">Waitlist</h1>
+        <h1 className="font-serif text-3xl text-forest">Dashboard</h1>
         <p className="mt-4 max-w-xl rounded-lg border border-sand/40 bg-sand/10 px-5 py-4 text-sm text-charcoal/80">
           Supabase is not configured. Set <code>SUPABASE_URL</code> and{" "}
-          <code>SUPABASE_SERVICE_ROLE_KEY</code>, run the migration in{" "}
+          <code>SUPABASE_SERVICE_ROLE_KEY</code>, run the migrations in{" "}
           <code>supabase/migrations</code>, then reload.
         </p>
       </Container>
@@ -57,12 +67,57 @@ export default async function AdminDashboard({
 
   return (
     <Container width="wide" className="flex flex-col gap-10">
-      <div>
-        <h1 className="font-serif text-3xl text-forest">Waitlist</h1>
-        <p className="mt-1 text-sm text-charcoal/60">
-          Live figures from Supabase. Nothing here is estimated.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-serif text-3xl text-forest">
+            {activeTab === "reservations"
+              ? "Reservations & Shipments"
+              : "Waitlist"}
+          </h1>
+          <p className="mt-1 text-sm text-charcoal/60">
+            Live figures from Supabase. Cards are charged only when you confirm
+            shipment.
+          </p>
+        </div>
+
+        <nav
+          aria-label="Dashboard sections"
+          className="inline-flex rounded-pill border border-forest/15 bg-white p-1"
+        >
+          <Link
+            href="/admin?tab=reservations"
+            className={cn(
+              "rounded-pill px-4 py-1.5 text-sm font-medium transition-colors",
+              activeTab === "reservations"
+                ? "bg-forest text-cream"
+                : "text-charcoal/70 hover:text-forest",
+            )}
+          >
+            Reservations ({reservationStats.total})
+          </Link>
+          <Link
+            href="/admin?tab=waitlist"
+            className={cn(
+              "rounded-pill px-4 py-1.5 text-sm font-medium transition-colors",
+              activeTab === "waitlist"
+                ? "bg-forest text-cream"
+                : "text-charcoal/70 hover:text-forest",
+            )}
+          >
+            Waitlist ({stats.total})
+          </Link>
+        </nav>
       </div>
+
+      {activeTab === "reservations" ? (
+        <ReservationsPanel
+          reservations={reservationData.reservations}
+          stats={reservationStats}
+          tableReady={reservationData.tableReady}
+          stripeConfigured={isStripeConfigured()}
+        />
+      ) : (
+        <>
 
       <section aria-label="Signup totals" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label="Total members" value={stats.total} />
@@ -167,6 +222,8 @@ export default async function AdminDashboard({
           </p>
         ) : null}
       </section>
+        </>
+      )}
     </Container>
   );
 }

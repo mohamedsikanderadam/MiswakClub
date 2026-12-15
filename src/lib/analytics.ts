@@ -13,6 +13,7 @@ export type AnalyticsEvent =
   | "referral_link_copied"
   | "referral_signup_completed"
   | "subscription_preview_clicked"
+  | "reservation_checkout_started"
   | "faq_opened"
   | "social_clicked";
 

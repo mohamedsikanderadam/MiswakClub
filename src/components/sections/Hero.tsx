@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Container, Eyebrow, Heading } from "@/components/ui/Layout";
 import { Reveal } from "@/components/ui/Reveal";
 import { JoinButton } from "@/components/waitlist/JoinButton";
@@ -35,9 +36,22 @@ export function Hero({ waitlistCount }: { waitlistCount: number | null }) {
             </Reveal>
             <Reveal delay={240}>
               <div className="mt-9 flex flex-col items-start gap-4">
-                <JoinButton source="hero" size="lg" className="w-full sm:w-auto">
-                  {hero.cta}
-                </JoinButton>
+                <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                  <Link
+                    href="/reserve"
+                    className="inline-flex h-13 items-center justify-center rounded-pill bg-forest px-8 text-[0.95rem] font-medium text-cream shadow-soft transition-all duration-300 ease-brand hover:bg-heritage active:scale-[0.985]"
+                  >
+                    {hero.primaryCta}
+                  </Link>
+                  <JoinButton
+                    source="hero"
+                    size="lg"
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                  >
+                    {hero.cta}
+                  </JoinButton>
+                </div>
                 <p className="text-sm text-charcoal/60">{hero.microcopy}</p>
                 {waitlistCount ? (
                   <p className="text-sm font-medium text-forest">
