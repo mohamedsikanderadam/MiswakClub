@@ -407,10 +407,10 @@ export async function confirmShipments(
     const plan = getPlan(locked.plan_slug);
     const freq = getFrequency(locked.delivery_frequency);
 
-    // Demo simulation path when created without Stripe keys configured.
-    if (locked.payment_provider === "demo" || !isStripeConfigured()) {
+    // Demo simulation path ONLY for demo reservations (never finalize real Stripe cards as simulations).
+    if (locked.payment_provider === "demo") {
       const demoSubId = `sub_demo_${locked.id.slice(0, 8)}`;
-      await supabase
+      const { error: demoUpdateError } = await supabase
         .from("subscription_reservations")
         .update({
           status: "shipment_confirmed",
@@ -420,6 +420,20 @@ export async function confirmShipments(
           last_error: null,
         })
         .eq("id", locked.id);
+
+      if (demoUpdateError) {
+        console.error(
+          "[reservations] demo confirm update failed",
+          demoUpdateError.message,
+        );
+        results.push({
+          id: locked.id,
+          email: locked.email,
+          outcome: "failed",
+          message: "Failed to persist simulated shipment confirmation.",
+        });
+        continue;
+      }
 
       if (locked.waitlist_user_id) {
         await supabase
@@ -443,6 +457,23 @@ export async function confirmShipments(
         email: locked.email,
         outcome: "confirmed",
         message: `Confirmed in test simulation (${demoSubId}).`,
+      });
+      continue;
+    }
+
+    if (!isStripeConfigured()) {
+      const reason =
+        "STRIPE_SECRET_KEY is not configured; real Stripe reservation left uncharged.";
+      await supabase
+        .from("subscription_reservations")
+        .update({ status: "card_saved", last_error: reason })
+        .eq("id", locked.id);
+
+      results.push({
+        id: locked.id,
+        email: locked.email,
+        outcome: "failed",
+        message: reason,
       });
       continue;
     }
