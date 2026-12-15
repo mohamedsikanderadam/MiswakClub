@@ -622,7 +622,8 @@ export async function confirmShipments(
           status: "charge_failed",
           last_error: charge.errorMessage,
         })
-        .eq("id", locked.id);
+        .eq("id", locked.id)
+        .eq("status", "charging");
 
       if (failUpdateError) {
         console.error(
