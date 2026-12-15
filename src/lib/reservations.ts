@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { countries } from "@/config/site";
 import {
   deliveryFrequencies,
   getFrequency,
@@ -10,6 +9,7 @@ import {
   type DeliveryFrequency,
   type PlanSlug,
 } from "@/config/subscriptions";
+import { isValidUaeCity, UAE_COUNTRY_CODE } from "@/config/uae-locations";
 import { sendEmail } from "@/lib/email";
 import {
   cardSavedEmail,
@@ -46,8 +46,12 @@ export type Reservation = {
   shipping_address_line1: string;
   shipping_address_line2: string | null;
   shipping_city: string;
+  shipping_area: string | null;
   shipping_country: string;
   shipping_postal_code: string | null;
+  shipping_location_url: string | null;
+  shipping_latitude: number | null;
+  shipping_longitude: number | null;
   delivery_notes: string | null;
   payment_provider: "stripe" | "demo";
   stripe_customer_id: string | null;
@@ -79,7 +83,6 @@ export type Reservation = {
 
 const planSlugs = subscriptionPlans.map((p) => p.slug);
 const frequencyValues = deliveryFrequencies.map((f) => f.value);
-const countryCodes = countries.map((c) => c.code);
 
 const optionalString = (schema: z.ZodType<string>) =>
   z.preprocess(
@@ -87,6 +90,25 @@ const optionalString = (schema: z.ZodType<string>) =>
       typeof value === "string" && value.trim() === "" ? undefined : value,
     schema.optional(),
   );
+
+const optionalCoordinate = (min: number, max: number) =>
+  z.preprocess(
+    (value) => {
+      if (value === "" || value === null || value === undefined) return undefined;
+      const num = typeof value === "number" ? value : Number(value);
+      return Number.isFinite(num) ? num : value;
+    },
+    z.number().min(min).max(max).optional(),
+  );
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 export const reservationSchema = z.object({
   planSlug: z.enum(planSlugs as [PlanSlug, ...PlanSlug[]]),
@@ -118,21 +140,38 @@ export const reservationSchema = z.object({
   shippingAddressLine1: z
     .string()
     .trim()
-    .min(3, "Please enter your street / building address.")
+    .min(3, "Please enter your building, villa, or street.")
     .max(200),
   shippingAddressLine2: optionalString(z.string().trim().max(200)),
   shippingCity: z
     .string()
     .trim()
-    .min(2, "Please enter your city or emirate.")
-    .max(100),
-  shippingCountry: z
-    .string()
-    .refine((value) => countryCodes.includes(value as never), {
-      message: "Please choose a delivery country.",
+    .refine((value) => isValidUaeCity(value), {
+      message: "Please choose a UAE city / emirate.",
     }),
+  shippingArea: z
+    .string()
+    .trim()
+    .min(2, "Please choose or enter your delivery area.")
+    .max(120),
+  shippingCountry: z
+    .literal(UAE_COUNTRY_CODE, {
+      message: "Delivery is currently available within the UAE only.",
+    })
+    .default(UAE_COUNTRY_CODE),
   shippingPostalCode: optionalString(z.string().trim().max(24)),
-  deliveryNotes: optionalString(z.string().trim().max(300)),
+  shippingLocationUrl: optionalString(
+    z
+      .string()
+      .trim()
+      .max(500)
+      .refine((value) => isSafeHttpUrl(value), {
+        message: "Please enter a valid Google Maps or location link (https://…).",
+      }),
+  ),
+  shippingLatitude: optionalCoordinate(-90, 90),
+  shippingLongitude: optionalCoordinate(-180, 180),
+  deliveryNotes: optionalString(z.string().trim().max(500)),
   consentAccepted: z.literal(true, {
     message:
       "Please confirm you agree to save your card for payment upon shipment.",
@@ -162,6 +201,15 @@ export async function createReservation(
   const email = normalizeEmail(input.email);
   const existingWaitlist = await findByEmail(email);
 
+  const hasCoords =
+    typeof input.shippingLatitude === "number" &&
+    typeof input.shippingLongitude === "number";
+  const resolvedLocationUrl =
+    input.shippingLocationUrl ??
+    (hasCoords
+      ? `https://www.google.com/maps?q=${input.shippingLatitude},${input.shippingLongitude}`
+      : null);
+
   const { data, error } = await supabase
     .from("subscription_reservations")
     .insert({
@@ -175,8 +223,12 @@ export async function createReservation(
       shipping_address_line1: input.shippingAddressLine1.trim(),
       shipping_address_line2: input.shippingAddressLine2 ?? null,
       shipping_city: input.shippingCity.trim(),
-      shipping_country: input.shippingCountry,
+      shipping_area: input.shippingArea.trim(),
+      shipping_country: UAE_COUNTRY_CODE,
       shipping_postal_code: input.shippingPostalCode ?? null,
+      shipping_location_url: resolvedLocationUrl,
+      shipping_latitude: hasCoords ? input.shippingLatitude! : null,
+      shipping_longitude: hasCoords ? input.shippingLongitude! : null,
       delivery_notes: input.deliveryNotes ?? null,
       payment_provider: isStripeConfigured() ? "stripe" : "demo",
       status: "pending_card",
@@ -682,11 +734,15 @@ const RESERVATION_CSV_COLUMNS = [
   "phone",
   "plan_slug",
   "delivery_frequency",
+  "shipping_city",
+  "shipping_area",
   "shipping_address_line1",
   "shipping_address_line2",
-  "shipping_city",
+  "delivery_notes",
+  "shipping_location_url",
+  "shipping_latitude",
+  "shipping_longitude",
   "shipping_country",
-  "shipping_postal_code",
   "card_brand",
   "card_last4",
   "shipment_batch",

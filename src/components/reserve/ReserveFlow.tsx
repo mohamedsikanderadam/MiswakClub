@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
 import { Badge } from "@/components/ui/Layout";
 import { useWaitlist } from "@/components/waitlist/WaitlistProvider";
-import { countries } from "@/config/site";
 import {
   deliveryFrequencies,
   getFrequency,
@@ -17,13 +16,19 @@ import {
   type DeliveryFrequency,
   type PlanSlug,
 } from "@/config/subscriptions";
+import {
+  getUaeAreasForCity,
+  UAE_COUNTRY_CODE,
+  UAE_COUNTRY_LABEL,
+  uaeCities,
+} from "@/config/uae-locations";
 import { trackEvent } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
 import { cn } from "@/lib/cn";
 import type { CreateReservationResponse } from "@/app/api/reservations/route";
 
-const countryOptions = countries.map((c) => ({
-  value: c.code,
+const uaeCityOptions = uaeCities.map((c) => ({
+  value: c.value,
   label: c.label,
 }));
 
@@ -42,8 +47,15 @@ export function ReserveFlow({
   const [planSlug, setPlanSlug] = useState<PlanSlug>(initialPlan);
   const [frequency, setFrequency] =
     useState<DeliveryFrequency>(initialFrequency);
-  const [cityPreview, setCityPreview] = useState("");
-  const [countryPreview, setCountryPreview] = useState("AE");
+  const [selectedCity, setSelectedCity] = useState<string>("Dubai");
+  const [selectedArea, setSelectedArea] = useState<string>("");
+  const [customArea, setCustomArea] = useState<string>("");
+  const [locationUrl, setLocationUrl] = useState<string>("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    null,
+  );
+  const [locating, setLocating] = useState(false);
+  const [locationHint, setLocationHint] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(
@@ -55,8 +67,46 @@ export function ReserveFlow({
 
   const selectedPlan = getPlan(planSlug);
   const selectedFreq = getFrequency(frequency);
-  const countryLabel =
-    countries.find((c) => c.code === countryPreview)?.label ?? countryPreview;
+  const areaOptions = getUaeAreasForCity(selectedCity).map((area) => ({
+    value: area,
+    label: area,
+  }));
+  const resolvedArea =
+    selectedArea === "Other area" ? customArea.trim() : selectedArea;
+
+  function handleCityChange(nextCity: string) {
+    setSelectedCity(nextCity);
+    setSelectedArea("");
+    setCustomArea("");
+  }
+
+  function handleUseCurrentLocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocationHint(
+        "Location access isn't supported in this browser — paste a Google Maps link below instead.",
+      );
+      return;
+    }
+
+    setLocating(true);
+    setLocationHint(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = Number(position.coords.latitude.toFixed(6));
+        const lng = Number(position.coords.longitude.toFixed(6));
+        setCoords({ lat, lng });
+        setLocationUrl(`https://www.google.com/maps?q=${lat},${lng}`);
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        setLocationHint(
+          "Couldn't read your GPS location. Please allow location access or paste a Google Maps link below.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,9 +131,12 @@ export function ReserveFlow({
           phone: data.get("phone"),
           shippingAddressLine1: data.get("shippingAddressLine1"),
           shippingAddressLine2: data.get("shippingAddressLine2") ?? undefined,
-          shippingCity: data.get("shippingCity"),
-          shippingCountry: data.get("shippingCountry"),
-          shippingPostalCode: data.get("shippingPostalCode") ?? undefined,
+          shippingCity: selectedCity,
+          shippingArea: resolvedArea,
+          shippingCountry: UAE_COUNTRY_CODE,
+          shippingLocationUrl: locationUrl.trim() || undefined,
+          shippingLatitude: coords?.lat,
+          shippingLongitude: coords?.lng,
           deliveryNotes: data.get("deliveryNotes") ?? undefined,
           consentAccepted: consent,
           company: data.get("company") ?? undefined,
@@ -302,14 +355,18 @@ export function ReserveFlow({
             </div>
           </fieldset>
 
-          {/* Step 02: Contact & Shipping */}
+          {/* Step 02: Contact & UAE-only Shipping */}
           <fieldset className="flex flex-col gap-4 border-t border-forest/12 pt-8">
-            <legend className="font-serif text-2xl text-forest sm:text-3xl">
-              2. Where should we deliver?
-            </legend>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="font-serif text-2xl text-forest sm:text-3xl">
+                2. Where in the UAE should we deliver?
+              </legend>
+              <Badge tone="sand">UAE Delivery Only</Badge>
+            </div>
             <p className="text-sm text-charcoal/65">
-              We&apos;ll confirm your address again before dispatching your
-              first batch.
+              We currently deliver across all 7 Emirates in the{" "}
+              {UAE_COUNTRY_LABEL} and will reconfirm your address before
+              dispatching your first batch.
             </p>
 
             <div className="mt-1 grid gap-4 sm:grid-cols-2">
@@ -347,7 +404,7 @@ export function ReserveFlow({
                 name="phone"
                 type="tel"
                 inputMode="tel"
-                label="Mobile number"
+                label="UAE mobile number"
                 placeholder="+971 50 000 0000"
                 autoComplete="tel"
                 required
@@ -357,60 +414,171 @@ export function ReserveFlow({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Select
-                id="shippingCountry"
-                name="shippingCountry"
-                label="Country"
-                defaultValue="AE"
-                options={countryOptions}
-                onChange={(e) => setCountryPreview(e.target.value)}
-                required
-                error={fieldErrors.shippingCountry}
-              />
-              <Input
                 id="shippingCity"
                 name="shippingCity"
                 label="City / Emirate"
-                placeholder="Dubai"
-                autoComplete="address-level2"
-                onChange={(e) => setCityPreview(e.target.value)}
+                value={selectedCity}
+                options={uaeCityOptions}
+                onChange={(e) => handleCityChange(e.target.value)}
                 required
                 error={fieldErrors.shippingCity}
               />
+              <Select
+                id="shippingArea"
+                name="shippingArea"
+                label="Area"
+                value={selectedArea}
+                placeholder={`Select area in ${selectedCity}`}
+                options={areaOptions}
+                onChange={(e) => setSelectedArea(e.target.value)}
+                required
+                error={fieldErrors.shippingArea}
+              />
             </div>
 
-            <Input
-              id="shippingAddressLine1"
-              name="shippingAddressLine1"
-              label="Street / Building / Villa"
-              autoComplete="address-line1"
-              required
-              error={fieldErrors.shippingAddressLine1}
-            />
+            {selectedArea === "Other area" ? (
+              <Input
+                id="customArea"
+                name="customArea"
+                label={`Specify your area in ${selectedCity}`}
+                placeholder="e.g. Al Barari, Tilal Al Ghaf, Al Bateen…"
+                value={customArea}
+                onChange={(e) => setCustomArea(e.target.value)}
+                required
+                error={fieldErrors.shippingArea}
+              />
+            ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
+                id="shippingAddressLine1"
+                name="shippingAddressLine1"
+                label="Building / Villa / Street"
+                placeholder="e.g. Villa 14, Street 8B or Marina Gate 1"
+                autoComplete="address-line1"
+                required
+                error={fieldErrors.shippingAddressLine1}
+              />
+              <Input
                 id="shippingAddressLine2"
                 name="shippingAddressLine2"
-                label="Apartment / Floor (optional)"
+                label="Apartment / Office / Floor (optional)"
+                placeholder="e.g. Apt 1204, 12th Floor"
                 autoComplete="address-line2"
                 error={fieldErrors.shippingAddressLine2}
               />
-              <Input
-                id="shippingPostalCode"
-                name="shippingPostalCode"
-                label="Postal / ZIP code (optional)"
-                autoComplete="postal-code"
-                error={fieldErrors.shippingPostalCode}
-              />
             </div>
 
-            <Input
-              id="deliveryNotes"
-              name="deliveryNotes"
-              label="Delivery notes (optional)"
-              placeholder="Gate code, preferred time, or leave with reception"
-              error={fieldErrors.deliveryNotes}
-            />
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="deliveryNotes"
+                className="text-xs font-medium text-charcoal/80"
+              >
+                Exact shipment details &amp; landmarks (optional)
+              </label>
+              <textarea
+                id="deliveryNotes"
+                name="deliveryNotes"
+                rows={3}
+                maxLength={500}
+                placeholder="Nearest landmark, gate or security code, preferred delivery time window, or instructions for the driver"
+                className={cn(
+                  "w-full rounded-md border bg-white px-4 py-3 text-[0.95rem] text-charcoal transition-colors duration-200 placeholder:text-charcoal/40",
+                  "focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15",
+                  fieldErrors.deliveryNotes
+                    ? "border-red-700/70"
+                    : "border-forest/18",
+                )}
+              />
+              {fieldErrors.deliveryNotes ? (
+                <p role="alert" className="text-xs text-red-700">
+                  {fieldErrors.deliveryNotes}
+                </p>
+              ) : null}
+            </div>
+
+            {/* GPS / Google Maps Location Pin */}
+            <div className="rounded-lg border border-forest/15 bg-white p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-medium text-forest">
+                    Delivery location pin (recommended)
+                  </p>
+                  <p className="text-xs text-charcoal/65">
+                    Share your GPS pin or paste a Google Maps link so our
+                    courier finds your door on the first try.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleUseCurrentLocation}
+                  disabled={locating}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-pill border border-forest/25 bg-cream px-4 text-xs font-medium text-forest transition-colors hover:bg-forest hover:text-cream disabled:opacity-60"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
+                    <circle cx="12" cy="11" r="2.2" />
+                  </svg>
+                  {locating ? "Finding location…" : "Use my current location"}
+                </button>
+              </div>
+
+              {coords ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-forest/6 px-3 py-2 text-xs text-forest">
+                  <span>
+                    Location pinned ({coords.lat}, {coords.lng})
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href={`https://www.google.com/maps?q=${coords.lat},${coords.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium underline underline-offset-4"
+                    >
+                      View on Maps ↗
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCoords(null);
+                        setLocationUrl("");
+                      }}
+                      className="text-charcoal/60 underline underline-offset-4 hover:text-red-700"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              {locationHint ? (
+                <p className="mt-2.5 text-xs text-[#8a6428]">{locationHint}</p>
+              ) : null}
+
+              <div className="mt-3">
+                <Input
+                  id="shippingLocationUrl"
+                  name="shippingLocationUrl"
+                  type="url"
+                  label="Google Maps / Location link (optional)"
+                  placeholder="https://maps.app.goo.gl/… or https://maps.google.com/…"
+                  value={locationUrl}
+                  onChange={(e) => {
+                    setLocationUrl(e.target.value);
+                    if (coords) setCoords(null);
+                  }}
+                  error={fieldErrors.shippingLocationUrl}
+                />
+              </div>
+            </div>
           </fieldset>
 
           {/* Step 03: Transparent Consent & Save Card CTA (Pipedrive / Zoom inspired) */}
@@ -526,11 +694,19 @@ export function ReserveFlow({
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-charcoal/65">Shipping to</dt>
                   <dd className="text-right font-medium text-forest">
-                    {cityPreview.trim()
-                      ? `${cityPreview.trim()}, ${countryLabel}`
-                      : countryLabel}
+                    {resolvedArea
+                      ? `${resolvedArea}, ${selectedCity} · UAE`
+                      : `${selectedCity} · UAE`}
                   </dd>
                 </div>
+                {locationUrl.trim() || coords ? (
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-charcoal/65">Location pin</dt>
+                    <dd className="text-right font-medium text-forest">
+                      Pinned ✓
+                    </dd>
+                  </div>
+                ) : null}
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-charcoal/65">Recurring price</dt>
                   <dd className="text-right text-charcoal/80">

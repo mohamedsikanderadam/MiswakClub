@@ -101,7 +101,10 @@ export async function POST(request: Request) {
         deliveryFrequency: reservation.delivery_frequency,
         shipping: {
           line1: reservation.shipping_address_line1,
-          line2: reservation.shipping_address_line2,
+          line2:
+            [reservation.shipping_area, reservation.shipping_address_line2]
+              .filter(Boolean)
+              .join(", ") || null,
           city: reservation.shipping_city,
           country: reservation.shipping_country,
           postalCode: reservation.shipping_postal_code,

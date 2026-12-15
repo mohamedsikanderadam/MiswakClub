@@ -382,11 +382,32 @@ export function ReservationsPanel({
                     </td>
                     <td className="px-4 py-3.5 text-xs text-charcoal/80">
                       <p className="font-medium text-charcoal">
-                        {row.shipping_city}, {row.shipping_country}
+                        {[row.shipping_area, row.shipping_city]
+                          .filter(Boolean)
+                          .join(", ")}
+                        {" · "}
+                        {row.shipping_country}
                       </p>
-                      <p className="max-w-[14rem] truncate text-charcoal/60">
-                        {row.shipping_address_line1}
+                      <p className="max-w-[15rem] truncate text-charcoal/65">
+                        {[row.shipping_address_line1, row.shipping_address_line2]
+                          .filter(Boolean)
+                          .join(", ")}
                       </p>
+                      {row.delivery_notes ? (
+                        <p className="mt-0.5 max-w-[15rem] truncate text-[0.7rem] text-charcoal/55">
+                          {row.delivery_notes}
+                        </p>
+                      ) : null}
+                      {row.shipping_location_url ? (
+                        <a
+                          href={row.shipping_location_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-block text-[0.7rem] font-medium text-forest underline underline-offset-4"
+                        >
+                          Open in Maps ↗
+                        </a>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3.5 font-mono text-xs text-charcoal/80">
                       {row.card_brand && row.card_last4 ? (

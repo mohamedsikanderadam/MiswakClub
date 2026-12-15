@@ -175,8 +175,9 @@ Customers can now reserve a subscription at `/reserve` with **0 charged today**.
 Cards are saved securely on Stripe via Checkout (`mode: "setup"`) and are only
 charged when you select members in `/admin` and click **Confirm Shipment & Charge**.
 
-1. **Database migration:** In Supabase → SQL Editor, run
-   `supabase/migrations/0002_reservations.sql`.
+1. **Database migrations:** In Supabase → SQL Editor, run
+   `supabase/migrations/0002_reservations.sql` and
+   `supabase/migrations/0003_uae_delivery_details.sql`.
 2. **Stripe Test Mode first:**
    - Create recurring Prices in Stripe Dashboard (Test Mode) for each plan
      (`Essential`, `Duo`, `Family`) and delivery frequency (`weekly`,
