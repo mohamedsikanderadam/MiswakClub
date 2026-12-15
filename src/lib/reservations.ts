@@ -734,6 +734,7 @@ const RESERVATION_CSV_COLUMNS = [
   "shipping_area",
   "shipping_address_line1",
   "shipping_address_line2",
+  "shipping_postal_code",
   "delivery_notes",
   "shipping_location_url",
   "shipping_latitude",
