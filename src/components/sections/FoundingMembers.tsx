@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Container, Eyebrow, Heading, Section } from "@/components/ui/Layout";
 import { Reveal } from "@/components/ui/Reveal";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
@@ -39,6 +40,17 @@ export function FoundingMembers() {
                   </li>
                 ))}
               </ul>
+            </Reveal>
+            <Reveal delay={160}>
+              <div className="relative mt-10 aspect-[16/10] max-w-lg overflow-hidden rounded-lg ring-1 ring-cream/12">
+                <Image
+                  src={foundingMembers.image.src}
+                  alt={foundingMembers.image.alt}
+                  fill
+                  sizes="(max-width: 1024px) 92vw, 36vw"
+                  className="object-cover"
+                />
+              </div>
             </Reveal>
           </div>
 
