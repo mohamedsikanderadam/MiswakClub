@@ -166,3 +166,34 @@ Then delete your test signups from Supabase so the numbers stay honest.
   `src/config/site.ts` is intentionally empty so nothing is promised.
 - Ecommerce (checkout, subscriptions, member accounts) is a separate build —
   see [`phase-2-architecture.md`](phase-2-architecture.md).
+
+---
+
+## 10. Save Card Now, Charge on Shipment (Stripe)
+
+Customers can now reserve a subscription at `/reserve` with **0 charged today**.
+Cards are saved securely on Stripe via Checkout (`mode: "setup"`) and are only
+charged when you select members in `/admin` and click **Confirm Shipment & Charge**.
+
+1. **Database migration:** In Supabase → SQL Editor, run
+   `supabase/migrations/0002_reservations.sql`.
+2. **Stripe Test Mode first:**
+   - Create recurring Prices in Stripe Dashboard (Test Mode) for each plan
+     (`Essential`, `Duo`, `Family`) and delivery frequency (`weekly`,
+     `biweekly`, `monthly`).
+   - Add `STRIPE_SECRET_KEY` (`sk_test_...`), `STRIPE_DEFAULT_CURRENCY` (e.g.
+     `aed`), and each `STRIPE_PRICE_*` variable to Vercel Environment Variables
+     (see `.env.example`).
+   - Optionally set `NEXT_PUBLIC_PLAN_PRICE_ESSENTIAL`,
+     `NEXT_PUBLIC_PLAN_PRICE_DUO`, and `NEXT_PUBLIC_PLAN_PRICE_FAMILY` so the
+     exact price shows on `/reserve` and the homepage Plans cards.
+3. **Stripe Webhook:**
+   - In Stripe Dashboard → Developers → Webhooks → Add endpoint:
+     `https://<your-domain>/api/webhooks/stripe`
+   - Subscribe to: `checkout.session.completed`, `invoice.paid`,
+     `invoice.payment_failed`.
+   - Copy the signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
+4. **Without Stripe keys (Test Simulation Mode):**
+   - If `STRIPE_SECRET_KEY` is left blank, `/reserve` automatically routes to
+     a simulated test-card page (`/reserve/test-card`) and `/admin` simulates
+     charging saved cards so you can preview the entire flow safely.

@@ -5,18 +5,20 @@
 export const nav = {
   links: [
     { label: "How It Works", href: "/#how-it-works" },
+    { label: "Plans", href: "/#plans" },
     { label: "Why Miswak", href: "/#why-miswak" },
     { label: "FAQ", href: "/#faq" },
   ],
-  cta: "Join the Waitlist",
+  cta: "Reserve My Box",
 };
 
 export const hero = {
-  eyebrow: "Pre-launch",
+  eyebrow: "Founding member pre-launch",
   headlineLines: ["Fresh Miswak.", "Delivered."],
   body: "A simple subscription designed to keep fresh Miswak within reach, without having to remember when to replace it.",
-  cta: "Join the Waitlist",
-  microcopy: "Join the Club and get exclusive early access when we launch.",
+  primaryCta: "Reserve My Box",
+  cta: "Join Free Waitlist",
+  microcopy: "0 charged today — your card is only charged when we confirm your shipment.",
   image: {
     src: "/product/subscription-box.webp",
     alt: "An open Miswak Club subscription box holding four kraft-wrapped Miswak sticks.",

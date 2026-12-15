@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/ui/Logo";
-import { JoinButton } from "@/components/waitlist/JoinButton";
 import { nav } from "@/content/home";
 import { cn } from "@/lib/cn";
 
@@ -57,13 +56,12 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <JoinButton
-            source="header"
-            size="sm"
-            className="hidden sm:inline-flex"
+          <Link
+            href="/reserve"
+            className="hidden h-10 items-center justify-center rounded-pill bg-forest px-5 text-sm font-medium text-cream shadow-soft transition-all duration-300 ease-brand hover:bg-heritage sm:inline-flex"
           >
             {nav.cta}
-          </JoinButton>
+          </Link>
           <button
             type="button"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -102,15 +100,13 @@ export function Header() {
                 {link.label}
               </Link>
             ))}
-            <JoinButton
-              source="mobile_menu"
-              size="lg"
-              fullWidth
-              className="mt-4 mb-2"
-              onClickCapture={() => setMenuOpen(false)}
+            <Link
+              href="/reserve"
+              onClick={() => setMenuOpen(false)}
+              className="mt-4 mb-2 inline-flex h-13 w-full items-center justify-center rounded-pill bg-forest px-8 text-[0.95rem] font-medium text-cream shadow-soft transition-colors hover:bg-heritage"
             >
               {nav.cta}
-            </JoinButton>
+            </Link>
           </nav>
         </div>
       ) : null}
