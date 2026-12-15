@@ -226,7 +226,22 @@ export function ReservationsPanel({
                 <span className="font-medium text-charcoal">
                   {item.email || item.id.slice(0, 8)}
                 </span>
-                <span className="text-charcoal/70">{item.message}</span>
+                <span className="text-charcoal/70">
+                  {item.message}
+                  {item.hostedInvoiceUrl ? (
+                    <>
+                      {" "}
+                      <a
+                        href={item.hostedInvoiceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-forest underline"
+                      >
+                        Open 3DS link →
+                      </a>
+                    </>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>

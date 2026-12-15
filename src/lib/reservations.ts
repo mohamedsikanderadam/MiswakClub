@@ -580,6 +580,17 @@ export async function confirmShipments(
         })
         .eq("id", locked.id);
 
+      if (charge.hostedInvoiceUrl) {
+        await sendEmail(
+          paymentActionRequiredEmail({
+            to: locked.email,
+            firstName: locked.first_name,
+            planName: plan.name,
+            hostedInvoiceUrl: charge.hostedInvoiceUrl,
+          }),
+        );
+      }
+
       if (actionUpdateError) {
         console.error(
           "[reservations] action_required DB write failed",
@@ -591,21 +602,10 @@ export async function confirmShipments(
           id: locked.id,
           email: locked.email,
           outcome: "failed",
-          message: `3DS invoice created in Stripe (sub ${charge.subscriptionId}), but database update failed.`,
+          message: `3DS invoice created in Stripe (sub ${charge.subscriptionId}) and payment link emailed, but database update failed.`,
           hostedInvoiceUrl: charge.hostedInvoiceUrl,
         });
         continue;
-      }
-
-      if (charge.hostedInvoiceUrl) {
-        await sendEmail(
-          paymentActionRequiredEmail({
-            to: locked.email,
-            firstName: locked.first_name,
-            planName: plan.name,
-            hostedInvoiceUrl: charge.hostedInvoiceUrl,
-          }),
-        );
       }
 
       results.push({
